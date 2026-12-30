@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "jiqicat_word_com": {
+      "command": "node",
+      "args": [
+        "mcp/word-mcp-server.js"
+      ]
+    }
+  }
+}

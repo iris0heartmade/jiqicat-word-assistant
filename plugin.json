@@ -1,0 +1,17 @@
+{
+  "name": "jiqicat-word-assistant",
+  "displayName": "极其猫 Word 写作助手",
+  "version": "1.0.0",
+  "author": {
+    "name": "iris0heartmade",
+    "url": "https://github.com/iris0heartmade"
+  },
+  "repository": "https://github.com/iris0heartmade/jiqicat-word-assistant",
+  "description": "实时协同 Microsoft Word 写作的桌面悬浮极其猫助手：免保存、免关闭文档，通过 Windows COM 实时读写当前打开的 Word 文档、支持修订模式与批注、内置语音输入悬浮条与 AI 实时动作播报。",
+  "logo": "assets/logo.png",
+  "suggestedPrompts": [
+    "打开极其猫 Word 写作助手桌面悬浮条",
+    "读取我当前 Word 里选中的文字并帮我润色，用修订模式改写",
+    "帮我通读当前打开的 Word 文档并用批注指出逻辑和表述问题"
+  ]
+}

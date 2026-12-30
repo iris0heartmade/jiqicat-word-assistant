@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>极其猫 Word 写作助手 · 控制面板</title>
+  <script src="/preload.js"></script>
+  <style>
+    :root {
+      --bg: #0b0e19;
+      --surface: #131728;
+      --surface-2: #191f35;
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #f1f5f9;
+      --dim: #94a3b8;
+      --accent-1: #818cf8;
+      --accent-2: #ec4899;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #f87171;
+      --sans: "Segoe UI", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
+      --mono: "Cascadia Code", Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      background: var(--bg) !important;
+      color: var(--text) !important;
+      font-family: var(--sans);
+      font-size: 13.5px;
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    body { padding: 16px; }
+    .container { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 15px 16px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+    }
+
+    .header-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: linear-gradient(135deg, rgba(129, 140, 248, 0.16), rgba(236, 72, 153, 0.14)), var(--surface);
+      border-color: rgba(129, 140, 248, 0.32);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand img {
+      width: 48px; height: 48px; border-radius: 50%;
+      border: 2px solid rgba(129, 140, 248, 0.7);
+      box-shadow: 0 0 16px rgba(129, 140, 248, 0.38);
+      flex-shrink: 0;
+    }
+    .brand h1 { font-size: 16px; font-weight: 800; color: #f8fafc; }
+    .brand p { font-size: 12px; color: var(--dim); margin-top: 2px; }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px;
+      font-size: 11.5px; font-weight: 700;
+      background: rgba(255, 255, 255, 0.06); color: var(--dim);
+      white-space: nowrap;
+    }
+    .badge.ok { background: rgba(52, 211, 153, 0.16); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.38); }
+    .badge.work { background: rgba(236, 72, 153, 0.2); color: #fbcfe8; border: 1px solid rgba(236, 72, 153, 0.45); }
+    .badge.warn { background: rgba(251, 191, 36, 0.16); color: #fde68a; border: 1px solid rgba(251, 191, 36, 0.38); }
+
+    .sec-title {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 10px; font-size: 13px; font-weight: 700; color: #e2e8f0;
+    }
+
+    .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 7px 13px; border-radius: 10px; border: 1px solid rgba(129, 140, 248, 0.32);
+      background: var(--surface-2); color: #e2e8f0;
+      font-family: var(--sans); font-size: 12.5px; font-weight: 600;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .btn:hover { background: #263052; border-color: rgba(129, 140, 248, 0.65); color: #fff; }
+    .btn.primary {
+      background: linear-gradient(135deg, #818cf8, #ec4899);
+      border-color: transparent; color: #fff; font-weight: 700;
+    }
+    .btn.primary:hover { filter: brightness(1.08); }
+    .btn.voice-on {
+      background: rgba(245, 158, 11, 0.25); border-color: #fbbf24; color: #fef08a;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .word-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 13px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .word-preview {
+      font-size: 12px; color: #cbd5e1;
+      background: rgba(11, 14, 25, 0.6);
+      border-left: 3px solid var(--green);
+      padding: 6px 10px; border-radius: 6px;
+      white-space: pre-wrap; word-break: break-word;
+    }
+
+    .live-banner {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 13px; border-radius: 12px;
+      background: rgba(129, 140, 248, 0.13);
+      border: 1px solid rgba(129, 140, 248, 0.35);
+      margin-bottom: 10px;
+      font-weight: 600;
+    }
+    .live-banner.editing { background: rgba(52, 211, 153, 0.15); border-color: rgba(52, 211, 153, 0.45); color: #a7f3d0; }
+    .live-banner.thinking { background: rgba(236, 72, 153, 0.15); border-color: rgba(236, 72, 153, 0.45); color: #fbcfe8; }
+
+    textarea, input[type="text"] {
+      width: 100%; background: #0e1324; color: #f8fafc;
+      border: 1px solid rgba(129, 140, 248, 0.35); border-radius: 12px;
+      padding: 10px 12px; font-family: var(--sans); font-size: 13px;
+      resize: vertical; outline: none;
+    }
+    textarea:focus, input[type="text"]:focus { border-color: #a855f7; }
+
+    .cat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .cat-card {
+      background: var(--surface-2); border: 1.5px solid var(--border);
+      border-radius: 12px; padding: 10px 8px; text-align: center;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .cat-card:hover { border-color: rgba(129, 140, 248, 0.6); transform: translateY(-1px); }
+    .cat-card.active {
+      border-color: #a855f7;
+      background: linear-gradient(160deg, rgba(129, 140, 248, 0.2), rgba(236, 72, 153, 0.14));
+      box-shadow: 0 0 14px rgba(168, 85, 247, 0.28);
+    }
+    .cat-card img { width: 44px; height: 44px; border-radius: 50%; margin-bottom: 5px; }
+    .cat-card .name { font-size: 12.5px; font-weight: 700; color: #f8fafc; }
+    .cat-card .role { font-size: 10.5px; color: var(--dim); }
+
+    .timeline {
+      display: flex; flex-direction: column; gap: 5px;
+      max-height: 170px; overflow-y: auto;
+      background: #0d1120; border-radius: 10px; padding: 10px;
+      border: 1px solid var(--border);
+    }
+    .tl-item { display: flex; gap: 8px; font-size: 12px; }
+    .tl-time { font-family: var(--mono); color: #64748b; flex-shrink: 0; font-size: 11px; margin-top: 1px; }
+    .tl-word { color: #6ee7b7; }
+    .tl-ok { color: #a7f3d0; }
+    .tl-error { color: #fca5a5; }
+    .tl-user { color: #c4b5fd; }
+
+    .toggle-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .toggle-row:last-child { border-bottom: none; }
+    .toggle-row label { font-weight: 600; color: #e2e8f0; }
+    .toggle-row small { display: block; color: var(--dim); font-size: 11.5px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <div class="card header-card">
+      <div class="brand">
+        <img id="hdrAvatar" src="/assets/mini_neon.png" alt="极其猫" />
+        <div>
+          <h1>极其猫 Word 写作助手</h1>
+          <p>免保存实时读写本地 Word · 修订模式 · 悬浮语音输入</p>
+        </div>
+      </div>
+      <div class="row">
+        <span id="widgetBadge" class="badge">悬浮条检测中</span>
+        <button id="btnToggleWidget" class="btn primary">🪟 启动桌面悬浮条</button>
+      </div>
+    </div>
+
+    <!-- Word Live Status -->
+    <div class="card">
+      <div class="sec-title">
+        <span>📄 本地 Microsoft Word 实时连接</span>
+        <button id="btnRefreshWord" class="btn">🔄 刷新状态</button>
+      </div>
+      <div class="word-box">
+        <div class="row" style="justify-content: space-between;">
+          <strong id="wordDocTitle">正在检测已打开的 Word 文档...</strong>
+          <span id="wordTrackBadge" class="badge">修订模式: -</span>
+        </div>
+        <div id="wordMeta" style="font-size:12px; color:var(--dim);"></div>
+        <div id="wordSelectionBox" class="word-preview" style="display:none;"></div>
+      </div>
+    </div>
+
+    <!-- Live AI Action & Input -->
+    <div class="card">
+      <div class="sec-title">
+        <span>🐾 AI 实时动态 &amp; 协同指挥台</span>
+        <button id="btnResetChat" class="btn">✨ 新建对话</button>
+      </div>
+      <div id="liveBanner" class="live-banner">
+        <span id="liveActionText">🐾 待命中 · 选中 Word 文字或输入指令</span>
+        <span id="liveTimer" style="font-family:var(--mono); font-size:12px;"></span>
+      </div>
+
+      <textarea id="promptInput" rows="3" placeholder="在这里输入指令，或点下方🎙️语音输入（Enter 发送，Shift+Enter 换行）..."></textarea>
+      <div class="row" style="margin-top:9px; justify-content:space-between;">
+        <div class="row">
+          <button id="btnWebVoice" class="btn">🎙️ 语音输入</button>
+          <button class="btn quick-btn" data-prompt="请润色我当前在 Word 中选中的文字，使其表达更流畅专业，保持原意。">✨ 润色</button>
+          <button class="btn quick-btn" data-prompt="请根据上下文，在当前 Word 光标处自然续写一段内容。">📝 续写</button>
+          <button class="btn quick-btn" data-prompt="请审阅当前选区或光标附近段落，用 Word 批注指出逻辑和表述问题，不直接改原文。">💬 批注审阅</button>
+        </div>
+        <button id="btnSend" class="btn primary">🚀 发送给极其猫</button>
+      </div>
+
+      <div id="replyCard" class="word-preview" style="display:none; margin-top:10px; border-left-color:#818cf8;"></div>
+
+      <div style="margin-top:12px;">
+        <div style="font-size:11.5px; color:var(--dim); margin-bottom:5px;">📡 实时执行轨迹</div>
+        <div id="timelineBox" class="timeline"></div>
+      </div>
+    </div>
+
+    <!-- Cat Squad Selector -->
+    <div class="card">
+      <div class="sec-title"><span>🐱 选择执勤极其猫</span></div>
+      <div id="catGrid" class="cat-grid"></div>
+    </div>
+
+    <!-- Preferences -->
+    <div class="card">
+      <div class="sec-title"><span>⚙️ 写作协同偏好</span></div>
+      <div class="toggle-row">
+        <div>
+          <label for="chkTrack">默认开启 Word 修订模式 (Track Changes)</label>
+          <small>AI 改写时自动记录为 Word 修订，方便你逐条接受/拒绝，且不会锁死你自己的输入</small>
+        </div>
+        <input id="chkTrack" type="checkbox" style="width:18px;height:18px;cursor:pointer;" />
+      </div>
+      <div class="toggle-row">
+        <div>
+          <label for="chkCtx">自动附带当前 Word 选区与前后上下文</label>
+          <small>发送指令前毫秒级抓取当前选区与光标前后各 2 段，减少 AI 反复读取</small>
+        </div>
+        <input id="chkCtx" type="checkbox" style="width:18px;height:18px;cursor:pointer;" />
+      </div>
+      <div style="margin-top:10px;">
+        <div style="font-size:12px; color:var(--dim); margin-bottom:5px;">全局写作风格提示词（可选）</div>
+        <div class="row">
+          <input id="styleInput" type="text" style="flex:1;" placeholder="例如：保持学术严谨、多用短句、避免翻译腔..." />
+          <button id="btnSaveStyle" class="btn">保存风格</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const TOKEN = window.__JIQICAT_WORD_TOKEN__ || '';
+    const headers = () => {
+      const h = { 'Content-Type': 'application/json' };
+      if (TOKEN) h['x-sidecar-token'] = TOKEN;
+      return h;
+    };
+
+    async function apiPost(path, body = {}) {
+      const r = await fetch(path, { method: 'POST', headers: headers(), body: JSON.stringify(body) });
+      return r.json();
+    }
+
+    let latestState = null;
+
+    function render(state) {
+      if (!state) return;
+      latestState = state;
+      const cfg = state.config || {};
+      const cats = state.cats || [];
+      const activeCat = cats.find(c => c.id === cfg.activeCat) || cats[0];
+      if (activeCat) {
+        document.getElementById('hdrAvatar').src = activeCat.mini;
+      }
+
+      // Widget status
+      const wOpen = Boolean(state.widget && state.widget.isOpen);
+      const wb = document.getElementById('widgetBadge');
+      wb.textContent = wOpen ? '🟢 悬浮条运行中' : '⚪ 悬浮条未打开';
+      wb.className = 'badge ' + (wOpen ? 'ok' : '');
+      const btnW = document.getElementById('btnToggleWidget');
+      btnW.textContent = wOpen ? '🪟 关闭桌面悬浮条' : '🪟 启动桌面悬浮条';
+
+      // Word status
+      const word = state.word || {};
+      const docTitle = document.getElementById('wordDocTitle');
+      const docMeta = document.getElementById('wordMeta');
+      const trackBadge = document.getElementById('wordTrackBadge');
+      const selBox = document.getElementById('wordSelectionBox');
+      if (word.running && word.activeDoc) {
+        const d = word.activeDoc;
+        docTitle.textContent = `📄 ${d.name}${d.saved ? '' : '（有未保存改动，已实时读取）'}`;
+        docMeta.textContent = `共 ${d.paragraphCount || 0} 段 · 约 ${d.wordCount || 0} 字 · 路径：${d.fullName || '未保存新文档'}`;
+        trackBadge.textContent = d.trackRevisions ? '🛡️ 修订模式: 开' : '📝 修订模式: 关';
+        trackBadge.className = 'badge ' + (d.trackRevisions ? 'ok' : '');
+        const sel = word.selection;
+        if (sel && sel.hasSelection) {
+          selBox.style.display = 'block';
+          selBox.textContent = `🎯 已选中第 ${sel.startParaIndex}~${sel.endParaIndex} 段（${sel.charCount} 字）：\n${sel.textPreview}`;
+        } else {
+          selBox.style.display = 'none';
+        }
+      } else if (word.running) {
+        docTitle.textContent = 'Word 已启动，但尚未打开任何文档';
+        docMeta.textContent = '请在 Microsoft Word 中打开或新建一篇文档。';
+        trackBadge.textContent = '等待文档';
+        trackBadge.className = 'badge warn';
+        selBox.style.display = 'none';
+      } else {
+        docTitle.textContent = '未检测到正在运行的 Microsoft Word';
+        docMeta.textContent = '用桌面版 Microsoft Word 打开任意 .docx 文档后，这里会自动连接（无需保存或关闭）。';
+        trackBadge.textContent = '未连接';
+        trackBadge.className = 'badge';
+        selBox.style.display = 'none';
+      }
+
+      // Live AI Activity
+      const ai = state.assistant || {};
+      const banner = document.getElementById('liveBanner');
+      banner.className = 'live-banner' + (ai.status === 'editing' ? ' editing' : ai.status === 'thinking' ? ' thinking' : '');
+      document.getElementById('liveActionText').textContent = ai.currentAction || '🐾 待命中';
+      document.getElementById('liveTimer').textContent = ai.elapsedMs ? `${(ai.elapsedMs / 1000).toFixed(1)}s` : '';
+      document.getElementById('btnSend').disabled = Boolean(ai.inFlight);
+
+      const replyCard = document.getElementById('replyCard');
+      if (ai.lastReply) {
+        replyCard.style.display = 'block';
+        replyCard.textContent = `🐾 极其猫说明：\n${ai.lastReply}`;
+      } else {
+        replyCard.style.display = 'none';
+      }
+
+      const tlBox = document.getElementById('timelineBox');
+      const tl = ai.timeline || [];
+      if (tl.length === 0) {
+        tlBox.innerHTML = '<div style="color:#64748b;font-size:12px;">暂无执行轨迹，试着在 Word 选一段文字并发送指令吧~</div>';
+      } else {
+        tlBox.innerHTML = tl.map(item => `
+          <div class="tl-item">
+            <span class="tl-time">${item.time || ''}</span>
+            <span class="tl-${item.kind || 'info'}">${String(item.text || '').replace(/[&<>]/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[s]))}</span>
+          </div>
+        `).join('');
+        tlBox.scrollTop = tlBox.scrollHeight;
+      }
+
+      // Cats
+      const grid = document.getElementById('catGrid');
+      grid.innerHTML = cats.map(c => `
+        <div class="cat-card ${c.id === cfg.activeCat ? 'active' : ''}" data-cat="${c.id}" data-model="${c.model}">
+          <img src="${c.mini}" alt="${c.name}" />
+          <div class="name">${c.name}</div>
+          <div class="role">${c.role}</div>
+        </div>
+      `).join('');
+      grid.querySelectorAll('.cat-card').forEach(el => {
+        el.onclick = () => apiPost('/api/config', { activeCat: el.dataset.cat, aiModel: el.dataset.model });
+      });
+
+      // Preferences
+      document.getElementById('chkTrack').checked = Boolean(cfg.trackChangesDefault);
+      document.getElementById('chkCtx').checked = Boolean(cfg.autoAttachWordContext);
+      const styleEl = document.getElementById('styleInput');
+      if (document.activeElement !== styleEl) {
+        styleEl.value = cfg.writingStylePrompt || '';
+      }
+    }
+
+    async function sendPrompt(text) {
+      const t = String(text || '').trim();
+      if (!t) return;
+      document.getElementById('promptInput').value = '';
+      await apiPost('/api/chat', { prompt: t });
+    }
+
+    document.getElementById('btnSend').onclick = () => sendPrompt(document.getElementById('promptInput').value);
+    document.getElementById('promptInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendPrompt(e.target.value);
+      }
+    });
+    document.querySelectorAll('.quick-btn').forEach(b => {
+      b.onclick = () => sendPrompt(b.dataset.prompt);
+    });
+    document.getElementById('btnToggleWidget').onclick = () => {
+      const open = Boolean(latestState && latestState.widget && latestState.widget.isOpen);
+      apiPost(open ? '/api/widget/close' : '/api/widget/open', {});
+    };
+    document.getElementById('btnRefreshWord').onclick = () => apiPost('/api/word/refresh', {});
+    document.getElementById('btnResetChat').onclick = () => apiPost('/api/chat/reset', {});
+    document.getElementById('chkTrack').onchange = (e) => apiPost('/api/config', { trackChangesDefault: e.target.checked });
+    document.getElementById('chkCtx').onchange = (e) => apiPost('/api/config', { autoAttachWordContext: e.target.checked });
+    document.getElementById('btnSaveStyle').onclick = () => {
+      apiPost('/api/config', { writingStylePrompt: document.getElementById('styleInput').value.trim() });
+    };
+
+    // Web Speech API voice input in Control Panel
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let rec = null;
+    let recognizing = false;
+    const btnVoice = document.getElementById('btnWebVoice');
+    if (SpeechRec) {
+      rec = new SpeechRec();
+      rec.lang = 'zh-CN';
+      rec.continuous = false;
+      rec.interimResults = true;
+      rec.onstart = () => {
+        recognizing = true;
+        btnVoice.classList.add('voice-on');
+        btnVoice.textContent = '🔴 正在听写...';
+      };
+      rec.onresult = (ev) => {
+        let txt = '';
+        for (let i = 0; i < ev.results.length; i++) txt += ev.results[i][0].transcript;
+        document.getElementById('promptInput').value = txt;
+      };
+      rec.onend = () => {
+        recognizing = false;
+        btnVoice.classList.remove('voice-on');
+        btnVoice.textContent = '🎙️ 语音输入';
+      };
+      btnVoice.onclick = () => {
+        if (recognizing) rec.stop();
+        else rec.start();
+      };
+    } else {
+      btnVoice.onclick = () => alert('当前内嵌视图不支持 Web Speech API，请使用桌面悬浮条的 🎙️ 按钮（调用 Windows 原生语音听写 Win+H）！');
+    }
+
+    // Connect SSE + initial fetch
+    const qs = TOKEN ? `?token=${encodeURIComponent(TOKEN)}` : '';
+    fetch('/api/state' + qs).then(r => r.json()).then(render).catch(() => {});
+    const es = new EventSource('/api/events' + qs);
+    es.onmessage = (e) => {
+      try { render(JSON.parse(e.data)); } catch {}
+    };
+  </script>
+</body>
+</html>
