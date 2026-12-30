@@ -3,16 +3,19 @@
 const { atomicWriteJson, readJsonSafe } = require('./paths');
 
 const VALID_CATS = ['neon', 'hydrogen', 'carbon', 'argon'];
-const VALID_MODELS = ['flash', 'pro', 'flash_lite'];
+const VALID_MODELS = ['inherit', 'flash', 'pro', 'flash_lite'];
+const VALID_BIND_MODES = ['auto', 'pinned'];
 
 const DEFAULT_CONFIG = {
   widgetEnabled: true,
   activeCat: 'neon',
-  aiModel: 'flash',
+  aiModel: 'inherit', // 'inherit' = keep the bound Antigravity conversation's own model
+  bindMode: 'auto', // 'auto' (follow latest/matching project conv) | 'pinned' (stick to boundConversationId)
+  boundConversationId: '',
   trackChangesDefault: true,
   autoAttachWordContext: true,
   writingStylePrompt: '',
-  widgetMode: 'bar', // 'bar' | 'ball'
+  widgetMode: 'bar',
   widgetOpacity: 0.96,
 };
 
@@ -22,6 +25,9 @@ function sanitizeConfig(raw) {
     widgetEnabled: typeof src.widgetEnabled === 'boolean' ? src.widgetEnabled : DEFAULT_CONFIG.widgetEnabled,
     activeCat: VALID_CATS.includes(src.activeCat) ? src.activeCat : DEFAULT_CONFIG.activeCat,
     aiModel: VALID_MODELS.includes(src.aiModel) ? src.aiModel : DEFAULT_CONFIG.aiModel,
+    bindMode: VALID_BIND_MODES.includes(src.bindMode) ? src.bindMode : DEFAULT_CONFIG.bindMode,
+    boundConversationId:
+      typeof src.boundConversationId === 'string' ? src.boundConversationId.trim().slice(0, 128) : '',
     trackChangesDefault:
       typeof src.trackChangesDefault === 'boolean' ? src.trackChangesDefault : DEFAULT_CONFIG.trackChangesDefault,
     autoAttachWordContext:
@@ -60,5 +66,6 @@ module.exports = {
   DEFAULT_CONFIG,
   VALID_CATS,
   VALID_MODELS,
+  VALID_BIND_MODES,
   ConfigStore,
 };

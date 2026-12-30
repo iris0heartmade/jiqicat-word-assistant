@@ -13,6 +13,7 @@ const {
 } = require('./lib/paths');
 const { ConfigStore } = require('./lib/config-store');
 const { WordBridge } = require('./lib/word-bridge');
+const { ConversationHub } = require('./lib/conversation-hub');
 const { AssistantEngine } = require('./lib/assistant-engine');
 const { FloatingWidgetManager } = require('./lib/floating-widget-manager');
 
@@ -20,8 +21,8 @@ const CAT_PROFILES = [
   {
     id: 'neon',
     name: '氖氖猫',
-    model: 'flash',
-    role: '全能写作主力',
+    model: 'inherit',
+    role: '跟随原对话模型',
     accentFrom: '#60a5fa',
     accentTo: '#f472b6',
     ringHex: '#818CF8',
@@ -145,9 +146,14 @@ function createWordDaemon(options = {}) {
   let server = null;
   let actualPort = requestedPort;
   let wordPollTimer = null;
+  let convPollTimer = null;
   let wordPollInFlight = false;
 
-  const assistantEngine = new AssistantEngine(files, configStore, wordBridge, {
+  const conversationHub = new ConversationHub(files, configStore, {
+    onUpdated: () => broadcastState(),
+  });
+
+  const assistantEngine = new AssistantEngine(files, configStore, wordBridge, conversationHub, {
     runAgentApiFn: options.runAgentApiFn,
     onUpdated: () => broadcastState(),
   });
@@ -163,11 +169,14 @@ function createWordDaemon(options = {}) {
     });
 
   function buildFullState() {
+    const wordStatus = wordBridge.getCachedStatus();
     return {
       now: Date.now(),
       config: configStore.getConfig(),
       cats: CAT_PROFILES,
-      word: wordBridge.getCachedStatus(),
+      word: wordStatus,
+      conversations: conversationHub.listConversations(15),
+      boundTarget: conversationHub.resolveTarget(wordStatus),
       assistant: assistantEngine.getSnapshot(),
       widget: widgetManager.getStatus(),
     };
@@ -206,7 +215,6 @@ function createWordDaemon(options = {}) {
       const next = JSON.stringify(wordBridge.getCachedStatus());
       if (prev !== next) broadcastState();
     } catch {
-      // Word may not be open or momentarily busy
     } finally {
       wordPollInFlight = false;
     }
@@ -282,6 +290,19 @@ function createWordDaemon(options = {}) {
         sendJson(res, buildFullState());
         return;
       }
+      if (pathname === '/api/conversations') {
+        if (!checkAuth(req)) {
+          sendJson(res, { error: 'Unauthorized' }, 401);
+          return;
+        }
+        await conversationHub.refreshFromLanguageServer(true).catch(() => {});
+        sendJson(res, {
+          ok: true,
+          conversations: conversationHub.listConversations(20),
+          boundTarget: conversationHub.resolveTarget(wordBridge.getCachedStatus()),
+        });
+        return;
+      }
       if (pathname === '/api/events') {
         if (!checkAuth(req)) {
           sendJson(res, { error: 'Unauthorized' }, 401);
@@ -314,6 +335,31 @@ function createWordDaemon(options = {}) {
         return;
       }
 
+      if (pathname === '/api/conversations/bind') {
+        const result = assistantEngine.bindConversation(body.mode, body.conversationId);
+        broadcastState();
+        sendJson(res, result);
+        return;
+      }
+
+      if (pathname === '/api/conversations/new' || pathname === '/api/chat/reset') {
+        const result = await assistantEngine.startNewProjectConversation(body.projectId, body.title);
+        broadcastState();
+        sendJson(res, result);
+        return;
+      }
+
+      if (pathname === '/api/conversations/refresh') {
+        await conversationHub.refreshFromLanguageServer(true).catch(() => {});
+        broadcastState();
+        sendJson(res, {
+          ok: true,
+          conversations: conversationHub.listConversations(20),
+          boundTarget: conversationHub.resolveTarget(wordBridge.getCachedStatus()),
+        });
+        return;
+      }
+
       if (pathname === '/api/widget/open') {
         configStore.updateConfig({ widgetEnabled: true });
         const result = widgetManager.open({ baseUrl: `http://${host}:${actualPort}`, token });
@@ -331,6 +377,8 @@ function createWordDaemon(options = {}) {
 
       if (pathname === '/api/word/refresh') {
         const word = await pollWordStatusOnce();
+        await conversationHub.refreshFromLanguageServer(true).catch(() => {});
+        broadcastState();
         sendJson(res, { ok: true, word });
         return;
       }
@@ -382,13 +430,6 @@ function createWordDaemon(options = {}) {
         return;
       }
 
-      if (pathname === '/api/chat/reset') {
-        const result = assistantEngine.resetConversation();
-        broadcastState();
-        sendJson(res, result);
-        return;
-      }
-
       if (pathname === '/api/hook-event') {
         assistantEngine.ingestHookEvent(body);
         broadcastState();
@@ -431,12 +472,18 @@ function createWordDaemon(options = {}) {
       });
     } catch {}
 
-    // Initial Word poll + periodic refresh
     pollWordStatusOnce().catch(() => {});
+    conversationHub.refreshFromLanguageServer(true).catch(() => {});
+
     wordPollTimer = setInterval(() => {
       pollWordStatusOnce().catch(() => {});
     }, options.wordPollIntervalMs || 2200);
     wordPollTimer.unref();
+
+    convPollTimer = setInterval(() => {
+      conversationHub.refreshFromLanguageServer(false).catch(() => {});
+    }, options.convPollIntervalMs || 6000);
+    convPollTimer.unref();
 
     syncWidget();
 
@@ -447,6 +494,10 @@ function createWordDaemon(options = {}) {
     if (wordPollTimer) {
       clearInterval(wordPollTimer);
       wordPollTimer = null;
+    }
+    if (convPollTimer) {
+      clearInterval(convPollTimer);
+      convPollTimer = null;
     }
     await widgetManager.close();
     await wordBridge.close();
@@ -481,6 +532,7 @@ function createWordDaemon(options = {}) {
     buildFullState,
     configStore,
     wordBridge,
+    conversationHub,
     assistantEngine,
     widgetManager,
     getPort: () => actualPort,

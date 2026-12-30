@@ -185,6 +185,30 @@
       </div>
     </div>
 
+    <!-- Antigravity Project Conversation Binding -->
+    <div class="card">
+      <div class="sec-title">
+        <span>🔗 绑定的 Antigravity 项目会话（桌面拓展交互窗）</span>
+        <div class="row">
+          <button id="btnAutoBind" class="btn">🔄 自动跟随</button>
+          <button id="btnNewProjConv" class="btn">✨ 当前项目新对话</button>
+        </div>
+      </div>
+      <div class="word-box">
+        <div class="row" style="justify-content:space-between;">
+          <strong id="boundConvTitle">正在加载 Antigravity 会话...</strong>
+          <span id="boundModeBadge" class="badge ok">自动跟随</span>
+        </div>
+        <div id="boundConvMeta" style="font-size:12px; color:var(--dim);">
+          悬浮条发出的每条消息都会直接进入该 Antigravity 项目会话，共享记忆、项目目录全部设定文件与数据库，并结合 Word COM 实时协同。
+        </div>
+        <div class="row" style="margin-top:6px;">
+          <select id="convSelect" style="flex:1; background:#0e1324; color:#f8fafc; border:1px solid rgba(129,140,248,0.35); border-radius:10px; padding:7px 10px; font-size:12.5px;"></select>
+          <button id="btnPinConv" class="btn primary">📌 锁定到此会话</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Word Live Status -->
     <div class="card">
       <div class="sec-title">
@@ -297,6 +321,34 @@
       const btnW = document.getElementById('btnToggleWidget');
       btnW.textContent = wOpen ? '🪟 关闭桌面悬浮条' : '🪟 启动桌面悬浮条';
 
+      // Bound Antigravity Conversation
+      const bt = state.boundTarget || null;
+      const convs = state.conversations || [];
+      const bTitle = document.getElementById('boundConvTitle');
+      const bBadge = document.getElementById('boundModeBadge');
+      if (bt && bt.id) {
+        const wsTxt = bt.workspaceName ? ` · 📁 ${bt.workspaceName}` : '';
+        bTitle.textContent = `${bt.title || bt.id}${wsTxt}`;
+      } else {
+        bTitle.textContent = '等待绑定 Antigravity 会话（发送消息时自动创建）';
+      }
+      bBadge.textContent = cfg.bindMode === 'pinned' ? '📌 已锁定指定会话' : '🔄 自动匹配项目会话';
+      bBadge.className = 'badge ' + (cfg.bindMode === 'pinned' ? 'work' : 'ok');
+
+      const selEl = document.getElementById('convSelect');
+      const prevVal = selEl.value;
+      const newOpts = convs.map(c => {
+        const ws = c.workspaceName ? ` [${c.workspaceName}]` : '';
+        const dot = c.runState === 'RUN_STATE_RUNNING' ? '🟢 ' : '💬 ';
+        return `<option value="${c.id}">${dot}${(c.title || c.id).replace(/</g, '&lt;')}${ws}</option>`;
+      }).join('');
+      if (selEl.dataset.digest !== newOpts) {
+        selEl.dataset.digest = newOpts;
+        selEl.innerHTML = newOpts || '<option value="">（暂无可用会话）</option>';
+        if (bt && bt.id && convs.some(c => c.id === bt.id)) selEl.value = bt.id;
+        else if (prevVal) selEl.value = prevVal;
+      }
+
       // Word status
       const word = state.word || {};
       const docTitle = document.getElementById('wordDocTitle');
@@ -404,7 +456,13 @@
       apiPost(open ? '/api/widget/close' : '/api/widget/open', {});
     };
     document.getElementById('btnRefreshWord').onclick = () => apiPost('/api/word/refresh', {});
-    document.getElementById('btnResetChat').onclick = () => apiPost('/api/chat/reset', {});
+    document.getElementById('btnResetChat').onclick = () => apiPost('/api/conversations/new', {});
+    document.getElementById('btnAutoBind').onclick = () => apiPost('/api/conversations/bind', { mode: 'auto' });
+    document.getElementById('btnNewProjConv').onclick = () => apiPost('/api/conversations/new', {});
+    document.getElementById('btnPinConv').onclick = () => {
+      const id = document.getElementById('convSelect').value;
+      if (id) apiPost('/api/conversations/bind', { mode: 'pinned', conversationId: id });
+    };
     document.getElementById('chkTrack').onchange = (e) => apiPost('/api/config', { trackChangesDefault: e.target.checked });
     document.getElementById('chkCtx').onchange = (e) => apiPost('/api/config', { autoAttachWordContext: e.target.checked });
     document.getElementById('btnSaveStyle').onclick = () => {

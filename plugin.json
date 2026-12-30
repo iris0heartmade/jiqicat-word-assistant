@@ -1,13 +1,13 @@
 {
   "name": "jiqicat-word-assistant",
   "displayName": "极其猫 Word 写作助手",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "author": {
     "name": "iris0heartmade",
     "url": "https://github.com/iris0heartmade"
   },
   "repository": "https://github.com/iris0heartmade/jiqicat-word-assistant",
-  "description": "实时协同 Microsoft Word 写作的桌面悬浮极其猫助手：免保存、免关闭文档，通过 Windows COM 实时读写当前打开的 Word 文档、支持修订模式与批注、内置语音输入悬浮条与 AI 实时动作播报。",
+  "description": "Antigravity 桌面拓展交互窗口 + Microsoft Word 实时协同写作助手：直接绑定任意 Antigravity 项目会话（共享项目文件、设定数据库与对话记忆），免保存 COM 实时读写 Word、修订模式、批注、悬浮语音输入与 AI 实时进度播报。",
   "logo": "assets/logo.png",
   "suggestedPrompts": [
     "打开极其猫 Word 写作助手桌面悬浮条",

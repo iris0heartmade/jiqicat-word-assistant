@@ -40,11 +40,12 @@ $AssetsDir = $env:JIQICAT_WORD_ASSETS_DIR
 if (-not $BaseUrl) { exit 1 }
 $BaseUrl = $BaseUrl.TrimEnd('/')
 
-$StateUrl   = "$BaseUrl/api/state"
-$ChatUrl    = "$BaseUrl/api/chat"
-$ConfigUrl  = "$BaseUrl/api/config"
-$ResetUrl   = "$BaseUrl/api/chat/reset"
-$RefreshUrl = "$BaseUrl/api/word/refresh"
+$StateUrl    = "$BaseUrl/api/state"
+$ChatUrl     = "$BaseUrl/api/chat"
+$ConfigUrl   = "$BaseUrl/api/config"
+$ResetUrl    = "$BaseUrl/api/conversations/new"
+$BindUrl     = "$BaseUrl/api/conversations/bind"
+$RefreshUrl  = "$BaseUrl/api/word/refresh"
 
 # --- HTTP helpers (fast loopback, UTF-8) ---
 function Invoke-DaemonGet([string]$Url) {
@@ -78,7 +79,7 @@ function Invoke-DaemonPost([string]$Url, [hashtable]$Payload) {
 # --- Cat Avatar Cache ---
 $script:CatOrder = @('neon', 'hydrogen', 'carbon', 'argon')
 $script:CatMeta = @{
-  neon     = @{ name = '氖氖猫'; role = '全能主力'; ring = '#818CF8'; model = 'flash' }
+  neon     = @{ name = '氖氖猫'; role = '跟随原对话模型'; ring = '#818CF8'; model = 'inherit' }
   hydrogen = @{ name = '氢氢猫'; role = '极速轻骑'; ring = '#38BDF8'; model = 'flash_lite' }
   carbon   = @{ name = '碳碳猫'; role = '深度架构'; ring = '#A855F7'; model = 'pro' }
   argon    = @{ name = '氩氩猫'; role = '严谨审校'; ring = '#6366F1'; model = 'flash' }
@@ -267,13 +268,13 @@ function New-Color([string]$Hex) {
                    Margin="0,0,1,1" Fill="#818CF8" Stroke="#0B1022" StrokeThickness="2"/>
         </Grid>
 
-        <!-- Live Word & AI Status -->
+        <!-- Live Word & Antigravity Conversation Binding + AI Status -->
         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
           <DockPanel LastChildFill="False">
-            <TextBlock Name="CatTitleText" Text="氖氖猫 · Word助手" Foreground="#F8FAFC"
-                       FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="12.5" FontWeight="Bold"
-                       VerticalAlignment="Center" Margin="0,0,7,0"/>
-            <Border Name="WordBadge" CornerRadius="8" Padding="7,2" Background="#221E293B"
+            <TextBlock Name="CatTitleText" Text="氖氖猫 · 拓展窗" Foreground="#F8FAFC"
+                       FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="12" FontWeight="Bold"
+                       VerticalAlignment="Center" Margin="0,0,6,0"/>
+            <Border Name="WordBadge" CornerRadius="8" Padding="6,2" Background="#221E293B"
                     BorderBrush="#4494A3B8" BorderThickness="1" VerticalAlignment="Center">
               <TextBlock Name="WordBadgeText" Text="⚪ 检测 Word 中..." Foreground="#CBD5E1"
                          FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="10.5" FontWeight="SemiBold"
@@ -281,8 +282,17 @@ function New-Color([string]$Hex) {
             </Border>
           </DockPanel>
 
+          <!-- Clickable Antigravity Conversation Binding Pill -->
+          <Button Name="BtnConvBind" Margin="0,4,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                  Style="{StaticResource PillBtn}" Padding="8,2.5" FontSize="10.5"
+                  Background="#1A2444" BorderBrush="#55A855F7" Foreground="#E9D5FF"
+                  ToolTip="点击切换绑定的 Antigravity 项目会话（可直接调用项目内全部文件与数据库）">
+            <TextBlock Name="ConvBindText" Text="🔗 自动跟随项目会话 · 检测中... ▾"
+                       TextTrimming="CharacterEllipsis" MaxWidth="295"/>
+          </Button>
+
           <!-- Prominent Live AI Action Line -->
-          <Border Name="ActivityStrip" Margin="0,5,0,0" CornerRadius="9" Padding="8,4"
+          <Border Name="ActivityStrip" Margin="0,4,0,0" CornerRadius="9" Padding="8,4"
                   Background="#22818CF8" BorderBrush="#44818CF8" BorderThickness="1">
             <Grid>
               <Grid.ColumnDefinitions>
@@ -413,6 +423,8 @@ $BarStatusDot    = $barWin.FindName('BarStatusDot')
 $CatTitleText    = $barWin.FindName('CatTitleText')
 $WordBadge       = $barWin.FindName('WordBadge')
 $WordBadgeText   = $barWin.FindName('WordBadgeText')
+$BtnConvBind     = $barWin.FindName('BtnConvBind')
+$ConvBindText    = $barWin.FindName('ConvBindText')
 $ActivityStrip   = $barWin.FindName('ActivityStrip')
 $LiveActionText  = $barWin.FindName('LiveActionText')
 $LiveTimerText   = $barWin.FindName('LiveTimerText')
@@ -512,6 +524,9 @@ $script:InFlight = $false
 $script:LastTimelineDigest = ''
 $script:PulsePhase = 0
 $script:FailCount = 0
+$script:LatestConversations = @()
+$script:CurrentBindMode = 'auto'
+$script:CurrentBoundId = ''
 
 function Apply-CatVisual([string]$CatId) {
   $id = if ($script:CatOrder -contains $CatId) { $CatId } else { 'neon' }
@@ -522,7 +537,7 @@ function Apply-CatVisual([string]$CatId) {
     $BarCatImg.Source = $bmp
     $BallCatImg.Source = $bmp
   }
-  $CatTitleText.Text = "$($meta.name) · Word助手"
+  $CatTitleText.Text = "$($meta.name) · 拓展窗"
 }
 
 Apply-CatVisual 'neon'
@@ -746,16 +761,68 @@ $BtnVoice.Add_Click({
 $BtnSend.Add_Click({ Send-PromptToDaemon $InputBox.Text })
 
 $QuickPolish.Add_Click({
-  Send-PromptToDaemon '请润色我当前在 Word 中选中的文字（若未选中则润色光标所在段落），提升流畅度与专业感，保持原意不变。'
+  Send-PromptToDaemon '请结合当前写作项目的文风与上下文，润色我在 Word 中选中的文字（若未选中则润色光标所在段落），保持原意并直接改写到 Word。'
 })
 $QuickContinue.Add_Click({
-  Send-PromptToDaemon '请根据上下文，在我当前 Word 光标处自然续写一段连贯的内容。'
+  Send-PromptToDaemon '请结合当前写作项目的剧情、设定与前文脉络（如需核对项目目录里的设定集、大纲或前文可自行查阅），在当前 Word 光标处自然续写一段内容。'
 })
 $QuickComment.Add_Click({
-  Send-PromptToDaemon '请审阅我当前选中的文字（若未选中则审阅光标所在段落及前后文），用 Word 批注指出逻辑、表述或错别字问题，不要直接改动原文。'
+  Send-PromptToDaemon '请结合当前项目的设定资料与上下文，审阅我选中的内容（若无选区则审阅光标附近段落），用 Word 批注指出逻辑、人物一致性、设定冲突或表述问题，不要直接改原文。'
 })
 $QuickTrim.Add_Click({
-  Send-PromptToDaemon '请精简压缩我当前在 Word 中选中的文字（若未选中则精简光标所在段落），去除冗余表述，保留核心信息。'
+  Send-PromptToDaemon '请精简压缩当前在 Word 中选中的文字（若未选中则精简光标所在段落），去除冗余、保留核心情绪与信息，并直接改写到 Word。'
+})
+
+# --- Clickable Antigravity Conversation Switcher Menu ---
+$BtnConvBind.Add_Click({
+  $cm = New-Object System.Windows.Controls.ContextMenu
+
+  $miAuto = New-Object System.Windows.Controls.MenuItem
+  $autoPrefix = if ($script:CurrentBindMode -eq 'auto') { '✓ ' } else { '   ' }
+  $miAuto.Header = "${autoPrefix}🔄 自动跟随（按当前 Word 自动匹配项目对话）"
+  $miAuto.Add_Click({
+    Invoke-DaemonPost $BindUrl @{ mode = 'auto' } | Out-Null
+  })
+  $cm.Items.Add($miAuto) | Out-Null
+  $cm.Items.Add((New-Object System.Windows.Controls.Separator)) | Out-Null
+
+  $convs = @($script:LatestConversations | Select-Object -First 10)
+  if ($convs.Count -eq 0) {
+    $miEmpty = New-Object System.Windows.Controls.MenuItem
+    $miEmpty.Header = '（暂未发现其他 Antigravity 会话）'
+    $miEmpty.IsEnabled = $false
+    $cm.Items.Add($miEmpty) | Out-Null
+  } else {
+    foreach ($c in $convs) {
+      $cid = [string]$c.id
+      $ctitle = if ($c.title) { [string]$c.title } else { $cid.Substring(0, 8) }
+      if ($ctitle.Length -gt 30) { $ctitle = $ctitle.Substring(0, 30) + '…' }
+      $wsTag = if ($c.workspaceName) { " [$($c.workspaceName)]" } else { '' }
+      $runDot = if ($c.runState -eq 'RUN_STATE_RUNNING') { '🟢 ' } else { '💬 ' }
+      $isSel = ($script:CurrentBindMode -eq 'pinned' -and $script:CurrentBoundId -eq $cid)
+      $chk = if ($isSel) { '✓ ' } else { '   ' }
+
+      $mi = New-Object System.Windows.Controls.MenuItem
+      $mi.Header = "${chk}${runDot}${ctitle}${wsTag}"
+      $capturedId = $cid
+      $mi.Add_Click({
+        Invoke-DaemonPost $BindUrl @{ mode = 'pinned'; conversationId = $capturedId } | Out-Null
+      }.GetNewClosure())
+      $cm.Items.Add($mi) | Out-Null
+    }
+  }
+
+  $cm.Items.Add((New-Object System.Windows.Controls.Separator)) | Out-Null
+  $miNew = New-Object System.Windows.Controls.MenuItem
+  $miNew.Header = '✨ 在当前写作项目新建对话'
+  $miNew.Add_Click({
+    Invoke-DaemonPost $ResetUrl @{} | Out-Null
+  })
+  $cm.Items.Add($miNew) | Out-Null
+
+  $cm.PlacementTarget = $BtnConvBind
+  $cm.Placement = [System.Windows.Controls.Primitives.PlacementMode]::Bottom
+  $cm.IsOpen = $true
 })
 
 $BtnTrackToggle.Add_Click({
@@ -799,7 +866,7 @@ $BtnNewChat.Add_Click({ Invoke-DaemonPost $ResetUrl @{} | Out-Null })
 function Render-State($State) {
   if ($null -eq $State) { return }
 
-  # Sync Config
+  # Sync Config & Bound Antigravity Conversation
   if ($State.config) {
     if ($State.config.activeCat -and $State.config.activeCat -ne $script:ActiveCat) {
       Apply-CatVisual ([string]$State.config.activeCat)
@@ -808,6 +875,22 @@ function Render-State($State) {
       $script:TrackChanges = [bool]$State.config.trackChangesDefault
       Update-TrackButtonUI
     }
+    if ($State.config.bindMode) { $script:CurrentBindMode = [string]$State.config.bindMode }
+    $script:CurrentBoundId = if ($State.config.boundConversationId) { [string]$State.config.boundConversationId } else { '' }
+  }
+
+  if ($State.conversations) {
+    $script:LatestConversations = @($State.conversations)
+  }
+
+  $bt = $State.boundTarget
+  if ($bt -and $bt.id) {
+    $bTitle = if ($bt.title) { [string]$bt.title } else { [string]$bt.id }
+    $wsPart = if ($bt.workspaceName) { " · 📁 $($bt.workspaceName)" } else { '' }
+    $modePrefix = if ($script:CurrentBindMode -eq 'pinned') { '📌 ' } else { '🔗 ' }
+    $ConvBindText.Text = "${modePrefix}${bTitle}${wsPart} ▾"
+  } else {
+    $ConvBindText.Text = '🔗 自动跟随 Antigravity 项目会话 ▾'
   }
 
   # Sync Word Status Pill

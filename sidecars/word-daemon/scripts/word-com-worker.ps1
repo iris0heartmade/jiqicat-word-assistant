@@ -94,6 +94,41 @@ function Get-SelectionParaBounds($Doc, $Sel) {
   return @{ start = $startIdx; end = $endIdx }
 }
 
+function Resolve-LocalWordPath([string]$FullName) {
+  if (-not $FullName) { return '' }
+  if (-not ($FullName -match '^https?://')) {
+    return $FullName
+  }
+  try {
+    $uri = [System.Uri]$FullName
+    $seg = $uri.AbsolutePath.TrimStart('/')
+    # OneDrive consumer URLs look like /<cid>/Folder/File.docx (with ^0 for &)
+    $parts = $seg -split '/'
+    if ($parts.Length -lt 2) { return '' }
+    $relParts = $parts[1..($parts.Length - 1)] | ForEach-Object {
+      $p = [System.Uri]::UnescapeDataString($_)
+      $p = $p -replace '\^0', '&'
+      $p = $p -replace '\^2', '#'
+      $p = $p -replace '\^3', '%'
+      $p = $p -replace '\^1', '^'
+      $p
+    }
+    $relPath = $relParts -join '\'
+    $roots = @($env:OneDrive, $env:OneDriveConsumer, $env:OneDriveCommercial, (Join-Path $env:USERPROFILE 'OneDrive')) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -Unique
+    foreach ($r in $roots) {
+      $candidate = Join-Path $r $relPath
+      if (Test-Path $candidate) { return $candidate }
+      # SharePoint / Business URLs may have /personal/<user>/Documents/...
+      if ($relParts.Length -gt 3 -and $relParts[2] -eq 'Documents') {
+        $sub = ($relParts[3..($relParts.Length - 1)] -join '\')
+        $cand2 = Join-Path $r $sub
+        if (Test-Path $cand2) { return $cand2 }
+      }
+    }
+  } catch {}
+  return ''
+}
+
 function Get-WordStatusInternal($Word, [bool]$IncludeFullSelection = $false) {
   if ($null -eq $Word) {
     return @{
@@ -157,10 +192,10 @@ function Get-WordStatusInternal($Word, [bool]$IncludeFullSelection = $false) {
     $selObj['text'] = if ($cleanSel.Length -gt $maxLen) { $cleanSel.Substring(0, $maxLen) } else { $cleanSel }
     $selObj['truncated'] = ($cleanSel.Length -gt $maxLen)
 
-    # Surrounding paragraphs for instant writing context
+    # Surrounding paragraphs for natural writing context (3 before, 3 after)
     $ctxBefore = @()
     $ctxAfter = @()
-    $bStart = [Math]::Max(1, $bounds.start - 2)
+    $bStart = [Math]::Max(1, $bounds.start - 3)
     $bEnd = [Math]::Max(0, $bounds.start - 1)
     if ($bEnd -ge $bStart) {
       for ($i = $bStart; $i -le $bEnd; $i++) {
@@ -180,7 +215,7 @@ function Get-WordStatusInternal($Word, [bool]$IncludeFullSelection = $false) {
     $selObj['cursorParagraphText'] = $curParaText
 
     $aStart = [Math]::Min($paraCount + 1, $bounds.end + 1)
-    $aEnd = [Math]::Min($paraCount, $bounds.end + 2)
+    $aEnd = [Math]::Min($paraCount, $bounds.end + 3)
     if ($aEnd -ge $aStart) {
       for ($i = $aStart; $i -le $aEnd; $i++) {
         try {
@@ -193,12 +228,16 @@ function Get-WordStatusInternal($Word, [bool]$IncludeFullSelection = $false) {
     $selObj['contextAfter'] = $ctxAfter
   }
 
+  $docFullName = [string]$doc.FullName
+  $localPath = Resolve-LocalWordPath $docFullName
+
   return @{
     running   = $true
     docCount  = $docCount
     activeDoc = @{
       name           = [string]$doc.Name
-      fullName       = [string]$doc.FullName
+      fullName       = $docFullName
+      localPath      = $localPath
       saved          = [bool]$doc.Saved
       trackRevisions = [bool]$doc.TrackRevisions
       paragraphCount = $paraCount
